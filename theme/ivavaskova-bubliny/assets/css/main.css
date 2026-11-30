@@ -848,6 +848,9 @@ body:has(.ekt-consent:not([hidden])) .fab { opacity: 0; visibility: hidden; poin
 	grid-area: 1 / 1; --bub: #fff; background: var(--bub); border-radius: var(--b1); padding: 66px 56px 40px; position: relative; margin: 0;
 	transition: transform .55s cubic-bezier(.3, .7, .3, 1), opacity .45s ease, background .3s;
 }
+/* S JS: výška podle přední recenze (theme.js nastaví height balíčku i karet). */
+.deck--fit { display: block; transition: height .45s ease; }
+.deck--fit .rev-card { position: absolute; top: 0; left: 0; right: 0; transition: transform .55s cubic-bezier(.3, .7, .3, 1), opacity .45s ease, background .3s, height .45s ease; }
 .rev-card .q { position: absolute; left: 44px; top: -58px; font: 700 110px/1 var(--f-head); color: var(--gold); }
 .rev-card blockquote { margin: 0; font-size: 21px; line-height: 1.55; }
 .rev-card figcaption { display: flex; align-items: center; gap: 14px; margin-top: 18px; }
@@ -1050,7 +1053,7 @@ body:has(.ekt-consent:not([hidden])) .fab { opacity: 0; visibility: hidden; poin
 	html { scroll-behavior: auto; }
 	.sun-big .rot, .about-medal__rays, .dawn__sun svg { animation: none; }
 	.peb-big img { transition: none; }
-	.rev-card, .rev-card.out { transition: none; }
+	.rev-card, .rev-card.out, .deck--fit, .deck--fit .rev-card { transition: none; }
 	.btn:hover, .wp-block-button__link:hover, .is-style-ivb-arc .wp-block-buttons .wp-block-button__link:hover { transform: none; }
 }
 @media print {

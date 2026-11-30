@@ -145,12 +145,26 @@
 		var wrap = deck.closest('.deck-wrap') || deck.parentNode;
 		var order = cards.map(function (_, i) { return i; });
 		var busy = false, paused = false, timer = null;
+		// Výška balíčku podle přední recenze (krátký text = nižší bublina); karty vzadu ji kopírují.
+		deck.classList.add('deck--fit');
+		function fit() {
+			var front = cards[order[0]];
+			front.style.height = '';
+			var h = front.offsetHeight;
+			deck.style.height = h + 'px';
+			cards.forEach(function (c) { c.style.height = h + 'px'; });
+		}
 		function apply() {
 			order.forEach(function (ci, pos) {
 				cards[ci].dataset.pos = pos;
 				if (pos === 0) { cards[ci].removeAttribute('aria-hidden'); } else { cards[ci].setAttribute('aria-hidden', 'true'); }
 			});
+			fit();
 		}
+		var rt = null;
+		window.addEventListener('resize', function () { clearTimeout(rt); rt = setTimeout(fit, 150); });
+		if (document.fonts && document.fonts.ready) { document.fonts.ready.then(fit); }
+		window.addEventListener('load', fit);
 		function next() {
 			if (busy) { return; }
 			var front = cards[order[0]];

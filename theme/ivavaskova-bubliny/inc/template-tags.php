@@ -97,12 +97,27 @@ function ivb_book_links( WP_Post $post, string $class = 'book-links' ): string {
 	$buy   = esc_url( (string) ekt_post_setting( 'site_buy_url', $post ) );
 	$demo  = esc_url( (string) ekt_post_setting( 'site_sample_url', $post ) );
 	if ( $buy ) {
-		$out .= '<a class="btn" href="' . $buy . '" target="_blank" rel="noopener" aria-label="' . esc_attr( 'Koupit knihu ' . $title . ' (otevře se v novém okně)' ) . '">Koupit</a>';
+		$out .= ivb_book_link( $buy, 'btn', 'Koupit', 'Koupit knihu ' . $title );
 	}
 	if ( $demo ) {
-		$out .= '<a class="btn btn-white" href="' . $demo . '" target="_blank" rel="noopener" aria-label="' . esc_attr( 'Ukázka z knihy ' . $title . ' (otevře se v novém okně)' ) . '">Ukázka</a>';
+		$out .= ivb_book_link( $demo, 'btn btn-white', 'Ukázka', 'Ukázka z knihy ' . $title );
 	}
 	return $out ? '<p class="' . esc_attr( $class ) . '">' . $out . '</p>' : '';
+}
+
+/**
+ * Tlačítko u knihy; odkaz mimo web se otevře v novém okně, odkaz na vlastní web ve stejném.
+ *
+ * @param string $url   Escapovaná adresa.
+ * @param string $class Třídy tlačítka.
+ * @param string $text  Text tlačítka.
+ * @param string $label Popis pro čtečky.
+ */
+function ivb_book_link( string $url, string $class, string $text, string $label ): string {
+	$ext = ivb_is_external( $url );
+	return '<a class="' . esc_attr( $class ) . '" href="' . $url . '"'
+		. ( $ext ? ' target="_blank" rel="noopener"' : '' )
+		. ' aria-label="' . esc_attr( $label . ( $ext ? ' (otevře se v novém okně)' : '' ) ) . '">' . esc_html( $text ) . '</a>';
 }
 
 /**
@@ -352,7 +367,10 @@ function ivb_icon( string $name ): string {
  */
 function ivb_is_external( string $url ): bool {
 	$host = wp_parse_url( $url, PHP_URL_HOST );
-	return is_string( $host ) && '' !== $host && strtolower( $host ) !== strtolower( (string) wp_parse_url( home_url(), PHP_URL_HOST ) );
+	$bare = static function ( string $h ): string {
+		return preg_replace( '/^www\./', '', strtolower( $h ) );
+	};
+	return is_string( $host ) && '' !== $host && $bare( $host ) !== $bare( (string) wp_parse_url( home_url(), PHP_URL_HOST ) );
 }
 
 // Odkazy z menu mimo web se otevírají v novém okně.

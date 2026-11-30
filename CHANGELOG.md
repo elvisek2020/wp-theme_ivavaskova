@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.4.11 — 2026-11-30
+
+### Šablona „Mluvící bubliny“
+- Tlačítka u knih: odkaz na vlastní web (např. Ukázka) se otevírá ve stejném okně, nové okno jen pro odkazy jinam (i s/bez www).
+- Recenze: výška balíčku bublin se přizpůsobí délce přední recenze, krátký text už nemá pod sebou prázdné místo.
+
 ## v0.4.10 — 2026-11-30
 
 ### Šablona „Mluvící bubliny“
