@@ -282,6 +282,17 @@ ekt_post_setting_register(
 		'priority'   => 30,
 	)
 );
+// Nabídka: text k individuální poptávce (místo, cena, jak se domluvíme). Prázdné = obecná věta.
+ekt_post_setting_register(
+	'site_res_single',
+	array(
+		'type'       => 'textarea',
+		'label'      => 'Text k individuální poptávce',
+		'help'       => 'U nabídky: co rozhovor v rezervaci odpoví, když návštěvník zvolí individuálně (nebo u nabídky jen na domluvu), např. „Individuální lekce probíhají ve Velkých Přílepech a cena je 2200 Kč. Na termínu a podrobnostech se domluvíme po odeslání Tvé poptávky.“',
+		'post_types' => array( 'page' ),
+		'priority'   => 31,
+	)
+);
 // Knihy (podstránky Světa knih): odkazy na koupi a ukázku, kniha v přípravě.
 ekt_post_setting_register(
 	'site_buy_url',

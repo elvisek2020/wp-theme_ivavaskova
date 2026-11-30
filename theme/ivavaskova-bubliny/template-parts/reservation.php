@@ -53,11 +53,13 @@ foreach ( ivb_offer_pages() as $ivb_offer ) {
 		'group' => false !== mb_stripos( $ivb_chips_raw, 'skupin' ),
 		// Poznámka k rezervaci (Nastavení stránky): rozhovor ji po výběru odpoví a vede na poptávku.
 		'note'  => function_exists( 'ekt_post_setting' ) ? trim( (string) ekt_post_setting( 'site_res_note', $ivb_offer ) ) : '',
+		// Text k individuální poptávce (místo, cena…): Iva ho odpoví, když návštěvník zvolí individuálně.
+		'single' => function_exists( 'ekt_post_setting' ) ? trim( (string) ekt_post_setting( 'site_res_single', $ivb_offer ) ) : '',
 	);
 }
 
 $ivb_heading = array_key_exists( 'heading', $args ) ? (string) $args['heading'] : 'Kontakt a rezervace';
-$ivb_lead    = (string) ( $args['lead'] ?? 'Krátký rozhovor místo dlouhého formuláře.' );
+$ivb_lead    = (string) ( $args['lead'] ?? '' );
 $ivb_chat    = '' !== trim( $ivb_res . $ivb_ask_form );
 ?>
 <section class="sec sec--tight"<?php echo empty( $args['id'] ) ? '' : ' id="' . esc_attr( $args['id'] ) . '"'; ?>>
@@ -80,7 +82,7 @@ $ivb_chat    = '' !== trim( $ivb_res . $ivb_ask_form );
 						<fieldset class="answers" data-ivb-step="service" data-ivb-services hidden>
 							<legend class="screen-reader-text">Lekce</legend>
 							<?php foreach ( $ivb_services as $ivb_s => $ivb_sv ) : ?>
-								<label class="ans"><input type="radio" name="ivb_service" value="<?php echo esc_attr( (string) $ivb_s ); ?>"<?php echo $ivb_sv['group'] ? ' data-ivb-group' : ''; ?><?php echo '' !== $ivb_sv['note'] ? ' data-ivb-note="' . esc_attr( $ivb_sv['note'] ) . '"' : ''; ?>><span><?php echo esc_html( (string) $ivb_s ); ?></span></label>
+								<label class="ans"><input type="radio" name="ivb_service" value="<?php echo esc_attr( (string) $ivb_s ); ?>"<?php echo $ivb_sv['group'] ? ' data-ivb-group' : ''; ?><?php echo '' !== $ivb_sv['note'] ? ' data-ivb-note="' . esc_attr( $ivb_sv['note'] ) . '"' : ''; ?><?php echo '' !== $ivb_sv['single'] ? ' data-ivb-single="' . esc_attr( $ivb_sv['single'] ) . '"' : ''; ?>><span><?php echo esc_html( (string) $ivb_s ); ?></span></label>
 							<?php endforeach; ?>
 						</fieldset>
 
@@ -104,6 +106,9 @@ $ivb_chat    = '' !== trim( $ivb_res . $ivb_ask_form );
 								</div>
 								<h3 class="chat__fallback">Skupinové lekce – přihláška na termín</h3>
 								<div class="bub form-bub"><?php echo $ivb_res; // phpcs:ignore WordPress.Security.EscapeOutput -- HTML z modulu pluginu / obsah stránky ?></div>
+								<?php if ( $ivb_ask_form ) : ?>
+									<p class="chat__wait" data-ivb-wait hidden><button type="button" class="ans-link">Termín je plný? Zapiš se jako náhradník</button></p>
+								<?php endif; ?>
 							</div>
 						<?php endif; ?>
 

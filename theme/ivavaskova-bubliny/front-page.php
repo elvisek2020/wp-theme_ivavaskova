@@ -16,7 +16,7 @@ get_template_part(
 	array(
 		'pages'   => ivb_offer_pages(),
 		'heading' => 'Co nabízím',
-		'lead'    => 'Tři prožitkové lekce. Skupinové i individuální – Energetický obraz na individuální domluvu.',
+		'lead'    => 'Tři možnosti transformačních prožitků, kterými Tě mohu provést.',
 		'hand'    => 'tři cesty k sobě',
 		'id'      => 'nabidky',
 	)

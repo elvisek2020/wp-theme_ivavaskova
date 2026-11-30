@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.4.10 — 2026-11-30
+
+### Šablona „Mluvící bubliny“
+- Rezervace: náhradník u plného termínu – pod přihláškou „Termín je plný? Zapiš se jako náhradník“, při jen plných termínech rovnou poptávka náhradníka s datem termínu.
+- Text k individuální poptávce u nabídky (Nastavení stránky): místo, cena a jak se domluvíme – Soma Synergy (Velké Přílepy, 2200 Kč), Energetický obraz („Cena je na Tobě“).
+- Bublina „Raději se nejdřív zeptat?“ s textem od Ivy; rezervace bez úvodní věty „Krátký rozhovor…“; Co nabízím na titulce „Tři možnosti transformačních prožitků, kterými Tě mohu provést“.
+
+### Obsah webu (zadání Ivy 30. 11. 2026, mimo repo)
+- Stránka Informovaný souhlas, oba souhlasy v přihlášce na ni odkazují; potvrzovací e-mail rezervace podle Ivy.
+- Devět recenzí (ukázkové skryté), ukázky z obou knih s tlačítkem Ukázka, ikona webu ze zlatého sluníčka, kapacita termínů 8.
+
 ## v0.4.9 — 2026-11-27
 
 ### Šablona „Mluvící bubliny“

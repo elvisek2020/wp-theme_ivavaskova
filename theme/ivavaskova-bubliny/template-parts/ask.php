@@ -21,7 +21,7 @@ if ( '' === $ivb_email && '' === $ivb_phone ) {
 	<div class="bub ask tail t-left">
 		<div class="ask__text">
 			<h3>Raději se nejdřív zeptat?</h3>
-			<p>Na cokoli k lekcím se dá zeptat e-mailem nebo telefonem.</p>
+			<p>Pokud máte nějaké otázky, neváhejte se na mě prosím obrátit e-mailem.</p>
 		</div>
 		<ul>
 			<?php if ( $ivb_email ) : ?>

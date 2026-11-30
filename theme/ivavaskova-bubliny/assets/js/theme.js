@@ -231,6 +231,7 @@
 		var steps = function (name) { return chat.querySelectorAll('[data-ivb-step="' + name + '"]'); };
 		var show = function (name, on) { steps(name).forEach(function (el) { el.hidden = !on; }); };
 
+		var waitBox = chat.querySelector('[data-ivb-wait]');
 		function render() {
 			var g = groupOf(state.service), open = hasOpen(g);
 			// Nabídka se štítkem „skupinově“ (data-ivb-group) se na formu ptá i bez vypsaného termínu.
@@ -238,19 +239,29 @@
 			var groupy = !!(picked && picked.hasAttribute('data-ivb-group'));
 			// Poznámka k rezervaci (např. „od jara 2027“): bez otázky na formu rovnou předběžný zájem.
 			var note = picked && partSingle ? (picked.getAttribute('data-ivb-note') || '') : '';
+			// Text k individuální poptávce (místo, cena) z Nastavení stránky nabídky.
+			var single = picked ? (picked.getAttribute('data-ivb-single') || '') : '';
+			// Plné termíny vybrané nabídky: možnost zapsat se jako náhradník (poptávkou).
+			var full = g && partSingle ? Array.prototype.slice.call(g.querySelectorAll('.ekc-res__event--full')) : [];
+			var fullDates = full.map(function (ev) { var d = ev.querySelector('.ekc-res__date'); return d ? d.textContent.trim() : ''; }).filter(Boolean);
 			show('service', true);
-			var askMode = !!state.service && !!partSingle && !note && (open || groupy);
+			var askMode = !!state.service && !!partSingle && !note && (open || groupy || full.length > 0);
 			show('mode', askMode);
 			if (state.service && !askMode) { state.mode = note ? 'single' : (open ? 'group' : (partSingle ? 'single' : 'group')); }
+			if (state.mode !== 'group') { state.wait = false; }
 			chat.querySelectorAll('input[name="ivb_mode"]').forEach(function (i) { i.checked = i.value === state.mode; });
 
-			// Skupinově bez otevřeného termínu: místo přihlášky poptávka („dám vědět o dalším termínu“).
-			var noTerm = state.mode === 'group' && !open && !!partSingle && !!state.service;
-			var showGroup = state.mode === 'group' && !noTerm, showSingle = state.mode === 'single' || noTerm;
+			// Skupinově bez otevřeného termínu: jsou-li plné termíny, rovnou náhradník; jinak poptávka
+			// („dám vědět o dalším termínu“). Náhradník i po kliknutí na tlačítko pod přihláškou.
+			var groupNoOpen = state.mode === 'group' && !open && !!partSingle && !!state.service;
+			var wait = state.mode === 'group' && !!partSingle && (state.wait || (groupNoOpen && full.length > 0));
+			var noTerm = groupNoOpen && !wait;
+			var showGroup = state.mode === 'group' && !noTerm && !wait, showSingle = state.mode === 'single' || noTerm || wait;
 			if (partGroup) { partGroup.hidden = !showGroup; }
 			if (partSingle) { partSingle.hidden = !showSingle; }
 			show('group', showGroup);
 			show('single', showSingle);
+			if (waitBox) { waitBox.hidden = !(showGroup && full.length > 0); }
 
 			// Jen termíny vybrané nabídky; zaškrtnutí v jiné nabídce se zruší.
 			groups.forEach(function (x) {
@@ -261,19 +272,31 @@
 
 			if (showSingle) {
 				if (singleText) {
-					singleText.textContent = note ? note : noTerm
-						? 'Skupinový termín teď vypsaný není. Napiš a dám vědět o dalším – nebo domluvíme individuální lekci.'
-						: open
-							? 'Individuální lekci domluvíme po odeslání – napiš, kdy by se hodila.'
-							: (state.service ? 'Termín se domlouvá individuálně – stačí napsat.' : 'Napiš, domluvíme termín.');
+					singleText.textContent = note ? note
+						: wait ? 'Termín je plný – napiš mi a zapíšu Tě jako náhradníka. Když se místo uvolní, ozvu se.'
+						: noTerm ? 'Skupinový termín teď vypsaný není. Napiš a dám vědět o dalším – nebo domluvíme individuální lekci.'
+						: single ? single
+						: open ? 'Individuální lekci domluvíme po odeslání – napiš, kdy by se hodila.'
+						: (state.service ? 'Termín se domlouvá individuálně – stačí napsat.' : 'Napiš, domluvíme termín.');
 				}
 				if (inquiry && state.service && (inquiry.value === '' || inquiry.value === prefilled)) {
 					prefilled = note
 						? 'Dobrý den, mám předběžný zájem o ' + state.service + '. '
-						: 'Dobrý den, mám zájem o ' + (noTerm ? 'skupinovou lekci ' : (open ? 'individuální lekci ' : '')) + state.service + '. ';
+						: wait
+							? 'Dobrý den, prosím o zapsání jako náhradník na ' + state.service + (fullDates.length ? ' (' + fullDates.join('; ') + ')' : '') + '. '
+							: 'Dobrý den, mám zájem o ' + (noTerm ? 'skupinovou lekci ' : (open ? 'individuální lekci ' : '')) + state.service + '. ';
 					inquiry.value = prefilled;
 				}
 			}
+		}
+
+		if (waitBox) {
+			waitBox.addEventListener('click', function (e) {
+				if (!e.target.closest('button')) { return; }
+				state.wait = true;
+				render();
+				if (partSingle && partSingle.scrollIntoView) { partSingle.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'nearest' }); }
+			});
 		}
 
 		chat.classList.add('chat--on');
@@ -281,11 +304,13 @@
 			if (e.target.name !== 'ivb_service') { return; }
 			state.service = e.target.value;
 			state.mode = '';
+			state.wait = false;
 			render();
 		});
 		chat.addEventListener('change', function (e) {
 			if (e.target.name !== 'ivb_mode') { return; }
 			state.mode = e.target.value;
+			state.wait = false;
 			render();
 			var target = chat.querySelector('[data-ivb-part]:not([hidden])');
 			if (target && target.scrollIntoView) { target.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'nearest' }); }

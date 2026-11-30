@@ -28,6 +28,8 @@ Na stránkách:
 - **Nastavení článku → Štítky**: „skupinově, individuálně“, „e-book“… (u nabídek a knih). Nabídka se štítkem obsahujícím „skupinově“ se v rezervaci ptá na formu (skupinově / individuálně) i bez vypsaného termínu; bez něj (Energetický obraz – „individuální domluva“) jde rovnou na poptávku.
 - **Nastavení článku → Výřez náhledového obrázku**: která část fotky zůstane v oblázku.
 - **Nastavení článku → Poznámka k rezervaci** (u nabídky): věta, kterou rozhovor v rezervaci po výběru nabídky odpoví (např. Innerdance „od jara 2027“); místo přihlášky na termín pak vede na formulář pro předběžný zájem.
+- **Nastavení článku → Text k individuální poptávce** (u nabídky): co rozhovor odpoví, když návštěvník zvolí individuálně, nebo u nabídky jen na domluvu (místo, cena).
+- **Náhradníci**: když má nabídka plný termín, rozhovor pod přihláškou nabídne zápis jako náhradník (poptávka s datem termínu přijde Ivě e-mailem); jsou-li všechny termíny plné, vede na to rovnou.
 - **Nastavení článku → Kniha: odkaz na koupi / odkaz na ukázku** (u knihy): tlačítka Koupit a Ukázka v kartě knihy i nahoře na stránce knihy, otevírají se v novém okně. Ukázku jako PDF nahrát do Médií a zkopírovat její adresu.
 - **Nastavení článku → Kniha: připravuji**: karta knihy bez odkazů s čárkovaným obrysem – místo pro knihu, která ještě nevyšla (štítek „připravuji“ dopsat do Štítků).
 - **Vzory bloků → Iva Vašková**: „Jak lekce probíhá“ (nadpis, podtitulek, 5 fází na dráze slunce, tlačítko Objednat se), „Bublina s textem“, „Kniha v noční bublině“.
