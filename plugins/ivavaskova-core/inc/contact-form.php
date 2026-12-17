@@ -1,7 +1,7 @@
 <?php
 /**
  * EKC module: contact-form
- * Version: 1.0.1
+ * Version: 1.0.2
  * Requires: common
  * Replaces: forminator, contact-form-7, wpforms-lite
  * Summary: Kontaktní formulář bez cizích služeb: antispam, e-mail správci, zprávy v administraci a převod záznamů z Forminatoru.
@@ -318,7 +318,7 @@ function ekc_contact_sign( int $ts, string $subject ): string {
  * @return string
  */
 function ekc_contact_action_url(): string {
-	$url = is_singular() ? (string) get_permalink() : home_url( add_query_arg( array() ) );
+	$url = is_singular() ? (string) get_permalink() : ekc_current_url();
 	return remove_query_arg( 'ekc_sent', $url );
 }
 

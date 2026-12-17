@@ -1,7 +1,7 @@
 <?php
 /**
  * EKC module: testimonials
- * Version: 1.0.0
+ * Version: 1.0.1
  * Requires: common
  * Replaces: strong-testimonials, testimonial-free, wp-testimonials
  * Summary: Recenze klientů jako jednoduchý typ obsahu v administraci, přiřazení k nabídce, pořadí a výpis shortcodem nebo funkcí pro šablonu.
@@ -304,7 +304,7 @@ add_action(
 		if ( ! $contexts ) {
 			return;
 		}
-		$current = isset( $_GET['ekc_context'] ) ? ekc_testimonials_clean_context( wp_unslash( $_GET['ekc_context'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- jen filtr přehledu
+		$current = isset( $_GET['ekc_context'] ) && is_scalar( $_GET['ekc_context'] ) ? ekc_testimonials_clean_context( wp_unslash( $_GET['ekc_context'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification,WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- jen filtr přehledu
 		echo '<label class="screen-reader-text" for="ekc-context-filter">Filtrovat podle kontextu</label>';
 		echo '<select name="ekc_context" id="ekc-context-filter"><option value="">Všechny kontexty</option>';
 		foreach ( $contexts as $context ) {
@@ -332,7 +332,7 @@ add_action(
 				)
 			);
 		}
-		$context = isset( $_GET['ekc_context'] ) ? ekc_testimonials_clean_context( wp_unslash( $_GET['ekc_context'] ) ) : '';
+		$context = isset( $_GET['ekc_context'] ) && is_scalar( $_GET['ekc_context'] ) ? ekc_testimonials_clean_context( wp_unslash( $_GET['ekc_context'] ) ) : '';
 		// phpcs:enable
 		if ( '' !== $context ) {
 			$query->set(

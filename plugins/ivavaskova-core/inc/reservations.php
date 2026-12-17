@@ -1,7 +1,7 @@
 <?php
 /**
  * EKC module: reservations
- * Version: 1.0.0
+ * Version: 1.1.0
  * Requires: common
  * Replaces: amelia, bookly-responsive-appointment-booking-tool, events-manager, simply-schedule-appointments
  * Summary: Přihlášky na skupinové termíny s kapacitou: formulář bez cizích služeb, potvrzení e-mailem, zrušení odkazem, přehled přihlášených s CSV a mazání údajů po termínu.
@@ -27,7 +27,11 @@ defined( 'ABSPATH' ) || exit;
  *   nabídkách s volnými místy, plné a uzavřené jsou vidět, ale nejdou vybrat. Funguje bez JS:
  *   POST na stejnou adresu, chyby u polí s vyplněnými hodnotami, po úspěchu 303 na
  *   ?ekc_res_sent=N#ekc-res-N. Bez nonce (stránky v cache hostingu): podepsané časové razítko,
- *   skryté pole, nejméně 3 s na vyplnění, nejvýš 5 přihlášek za hodinu z jedné IP.
+ *   skryté pole, nejméně 3 s na vyplnění, razítko nejvýš 7 dní staré, nejvýš 5 přihlášek za hodinu
+ *   z jedné IP (IPv6 po /64) a 3 na jeden e-mail, jméno bez odkazů a zavináče (potvrzení odchází
+ *   na zadanou adresu, formulář nesmí sloužit k rozesílání cizího textu).
+ *   Známé omezení: z počtu volných míst u otevřeného termínu jde zkusmo zjistit, zda je daný
+ *   e-mail přihlášený (duplicita počet nezmění). U citlivých lekcí skryj přesný počet v šabloně.
  * - Kapacita: MySQL GET_LOCK na termín, uvnitř zámku nové ověření stavu (uzavřeno, uzávěrka
  *   reservation_cutoff hodin před začátkem), spočítání potvrzených a vložení. Stejný e-mail na
  *   stejný termín podruhé = odpověď jako úspěch, nic nového se neuloží ani neodešle. U plného
@@ -44,7 +48,8 @@ defined( 'ABSPATH' ) || exit;
  *   sekce v Údržbě webu.
  * - Osobní údaje: přihlášky se mažou reservation_retention dní po termínu (denní cron
  *   ekc_reservations_cleanup a stejná úloha v Údržbě webu) a s trvale smazaným termínem.
- *   Mažou se natrvalo, ne do karantény: jde o výmaz osobních údajů.
+ *   Mažou se natrvalo, ne do karantény: jde o výmaz osobních údajů. Nástroje → Export a Výmaz
+ *   osobních údajů najdou přihlášky podle e-mailu (výmaz je smaže, i u budoucích termínů).
  *
  * Markup (výchozí, filtr ekc_reservation_form_html( $html, $args, $events )):
  *   div.ekc-res.ekc-form#ekc-res-N
@@ -216,7 +221,9 @@ ekc_settings_register(
 );
 
 const EKC_RESERVATION_MIN_SECONDS = 3;
-const EKC_RESERVATION_RATE        = 5;  // přihlášek za hodinu z jedné IP
+const EKC_RESERVATION_RATE        = 5;  // přihlášek za hodinu z jedné IP (IPv6 /64)
+const EKC_RESERVATION_RATE_EMAIL  = 3;  // přihlášek za hodinu na jeden e-mail
+const EKC_RESERVATION_MAX_AGE     = 604800; // nejvyšší stáří razítka formuláře (7 dní)
 const EKC_RESERVATION_MAX_EVENTS  = 200; // nejvýš budoucích termínů v jednom výpisu
 
 /* -------------------------------------------------------------------------
@@ -268,6 +275,7 @@ function ekc_reservation_texts(): array {
 		'err_general'    => 'Přihlášku se nepodařilo odeslat, zkontrolujte prosím označená pole.',
 		'err_rate'       => 'Z tohoto připojení přišlo příliš mnoho přihlášek, zkuste to prosím později.',
 		'err_busy'       => 'Přihlášku se nepodařilo uložit, zkuste to prosím znovu.',
+		'err_expired'    => 'Formulář byl otevřený příliš dlouho. Načtěte prosím stránku znovu a odešlete přihlášku ještě jednou.',
 		'cancel_title'   => 'Zrušení přihlášky',
 		'cancel_ask'     => 'Opravdu zrušit přihlášku na %s?',
 		'cancel_button'  => 'Zrušit přihlášku',
@@ -785,6 +793,10 @@ function ekc_reservation_save_event( int $post_id, WP_Post $post ): void {
 
 	$set( '_ekc_service', $text( 'service' ) );
 	$start = ekc_reservation_parse_start( $text( 'start' ) );
+	if ( '' !== $start && 0 === ekc_reservation_ts( $start ) ) {
+		// Čas, který při přechodu na letní čas neexistuje (02:30): uloží se posunutý (03:30), termín nezmizí.
+		$start = ( new DateTimeImmutable( $start, wp_timezone() ) )->format( 'Y-m-d H:i' );
+	}
 	if ( '' !== $start || '' === $text( 'start' ) ) { // neplatný zápis nepřepíše platný začátek
 		$set( '_ekc_start', $start );
 	}
@@ -952,7 +964,8 @@ function ekc_reservation_csv(): void {
 		wp_die( 'Termín neexistuje.', 404 );
 	}
 	// Ochrana proti vzorcům v tabulkovém procesoru (CSV injection).
-	$cell  = static fn( $value ): string => preg_match( '/^[=+\-@\t\r]/', (string) $value ) ? "'" . $value : (string) $value;
+	// Telefon (+420 …) z formuláře prošel regulárem bez znaků vzorce, apostrof by ho jen kazil.
+	$cell  = static fn( $value ): string => preg_match( '/^[=+\-@\t\r]/', (string) $value ) && ! preg_match( '/^\+[0-9 ()\/.-]+$/', (string) $value ) ? "'" . $value : (string) $value;
 	$local = static fn( ?string $utc ): string => $utc ? (string) wp_date( 'Y-m-d H:i', (int) strtotime( $utc . ' UTC' ) ) : '';
 	$name  = 'prihlasky-' . $event_id . ( $event['start'] ? '-' . substr( $event['start'], 0, 10 ) : '' ) . '.csv';
 
@@ -1152,7 +1165,7 @@ function ekc_reservation_sign( int $ts ): string {
  * @return string
  */
 function ekc_reservation_action_url(): string {
-	$url = is_singular() ? (string) get_permalink() : home_url( add_query_arg( array() ) );
+	$url = is_singular() ? (string) get_permalink() : ekc_current_url();
 	return remove_query_arg( array( 'ekc_res_sent', 'ekc_res_event', 'ekc_res_nomail', 'termin' ), $url );
 }
 
@@ -1274,7 +1287,7 @@ function ekc_reservation_form( array $args = array() ): string {
 	$html     .= '<fieldset class="ekc-res__fieldset"' . ( $err_event ? ' aria-describedby="' . esc_attr( $anchor . '-event-err' ) . '"' : '' ) . '>';
 	$html     .= '<legend class="ekc-form__label ekc-res__legend">' . esc_html( $t['legend'] ) . ( $open ? ' <span class="ekc-form__req" aria-hidden="true">*</span>' : '' ) . '</legend>';
 	foreach ( $groups as $name => $items ) {
-		$html .= '<div class="ekc-res__group">';
+		$html .= '<div class="ekc-res__group" data-service="' . esc_attr( (string) $name ) . '">';
 		if ( '' === $service && '' !== (string) $name ) {
 			$html .= '<h3 class="ekc-res__service">' . esc_html( (string) $name ) . '</h3>';
 		}
@@ -1447,6 +1460,10 @@ function ekc_reservation_handle(): void {
 	if ( apply_filters( 'ekc_reservation_is_spam', $spam, $values ) ) {
 		$done( 0 );
 	}
+	if ( time() - $ts > EKC_RESERVATION_MAX_AGE ) { // razítko jde jinak posílat dokola
+		$fail( array(), $t['err_expired'] );
+		return;
+	}
 
 	$errors = array();
 	$event  = $values['event'] ? ekc_reservation_event( $values['event'] ) : null;
@@ -1459,8 +1476,8 @@ function ekc_reservation_handle(): void {
 		$errors['event'] = 'full' === $event['state'] ? $t['err_full'] : $t['err_closed'];
 	}
 	$length = static fn( string $s ): int => function_exists( 'mb_strlen' ) ? mb_strlen( $s ) : strlen( $s );
-	if ( $length( $values['name'] ) < 2 ) {
-		$errors['name'] = $t['err_name'];
+	if ( $length( $values['name'] ) < 2 || preg_match( '#://|www\.|@#i', $values['name'] ) ) {
+		$errors['name'] = $t['err_name']; // jméno se vkládá do potvrzení, odkaz v něm by šel rozeslat komukoli
 	}
 	if ( ! is_email( $values['email'] ) ) {
 		$errors['email'] = $t['err_email'];
@@ -1484,13 +1501,21 @@ function ekc_reservation_handle(): void {
 	}
 	$values['email'] = sanitize_email( $values['email'] );
 
-	$rate = 'ekc_res_rate_' . md5( ekc_client_ip() . '|' . wp_salt( 'nonce' ) );
-	$sent = (int) get_transient( $rate );
-	if ( $sent >= EKC_RESERVATION_RATE ) {
-		$fail( array(), $t['err_rate'] );
-		return;
+	$ip     = ekc_client_ip();
+	$net    = function_exists( 'ekc_ip_subnet' ) && str_contains( $ip, ':' ) ? ekc_ip_subnet( $ip ) : '';
+	$limits = array(
+		'ekc_res_rate_' . md5( ( '' !== $net ? $net : $ip ) . '|' . wp_salt( 'nonce' ) ) => EKC_RESERVATION_RATE,
+		'ekc_res_rate_' . md5( 'mail|' . strtolower( $values['email'] ) . '|' . wp_salt( 'nonce' ) ) => EKC_RESERVATION_RATE_EMAIL,
+	);
+	foreach ( $limits as $rate => $max ) {
+		if ( (int) get_transient( $rate ) >= $max ) {
+			$fail( array(), $t['err_rate'] );
+			return;
+		}
 	}
-	set_transient( $rate, $sent + 1, HOUR_IN_SECONDS );
+	foreach ( array_keys( $limits ) as $rate ) {
+		set_transient( $rate, (int) get_transient( $rate ) + 1, HOUR_IN_SECONDS );
+	}
 
 	// Znění souhlasů v okamžiku přihlášení.
 	$consent = array(
@@ -1709,17 +1734,17 @@ function ekc_reservation_fill( string $template, array $vars ): string {
 }
 
 /**
- * Odešle e-mail přes filtr ekc_reservation_mail (prázdné „to“ = neposílat).
+ * Odešle e-mail přes filtr ekc_reservation_mail (prázdné „to“ = záměrně neposílat).
  *
  * @param array  $mail to, subject, body, headers.
  * @param string $kind client|admin|cancel.
  * @param array  $data Přihláška a termín.
- * @return bool
+ * @return bool false jen při selhání wp_mail (záměrně vynechaný e-mail není chyba).
  */
 function ekc_reservation_send( array $mail, string $kind, array $data ): bool {
 	$mail = (array) apply_filters( 'ekc_reservation_mail', $mail, $kind, $data );
 	if ( empty( $mail['to'] ) ) {
-		return false;
+		return true;
 	}
 	return (bool) wp_mail( $mail['to'], (string) ( $mail['subject'] ?? '' ), (string) ( $mail['body'] ?? '' ), $mail['headers'] ?? array() );
 }
@@ -1795,7 +1820,7 @@ function ekc_reservation_cancel_page(): void {
 		return;
 	}
 	$id    = absint( $_GET['ekc_res_cancel'] );
-	$token = isset( $_GET['ekc_res_token'] ) ? strtolower( (string) preg_replace( '/[^a-fA-F0-9]/', '', (string) wp_unslash( $_GET['ekc_res_token'] ) ) ) : '';
+	$token = isset( $_GET['ekc_res_token'] ) && is_scalar( $_GET['ekc_res_token'] ) ? strtolower( (string) preg_replace( '/[^a-fA-F0-9]/', '', (string) wp_unslash( $_GET['ekc_res_token'] ) ) ) : '';
 	$post  = 'POST' === ( $_SERVER['REQUEST_METHOD'] ?? '' ) && isset( $_POST['ekc_res_confirm'] );
 	// phpcs:enable
 	$t     = ekc_reservation_texts();
@@ -1906,6 +1931,103 @@ function ekc_reservations_deactivate(): void {
 	wp_clear_scheduled_hook( 'ekc_reservations_cleanup' );
 }
 register_deactivation_hook( EKC_FILE, 'ekc_reservations_deactivate' );
+
+/* -------------------------------------------------------------------------
+ * Nástroje → Export a Výmaz osobních údajů (podle e-mailu)
+ * ---------------------------------------------------------------------- */
+
+/**
+ * Přihlášky s daným e-mailem.
+ *
+ * @param string $email E-mail.
+ * @return array<int,array>
+ */
+function ekc_reservation_rows_by_email( string $email ): array {
+	if ( ! ekc_reservations_ready() || ! is_email( $email ) ) {
+		return array();
+	}
+	global $wpdb;
+	$table = ekc_reservations_table();
+	// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery -- název tabulky z prefixu
+	return (array) $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} WHERE email = %s ORDER BY id", $email ), ARRAY_A );
+}
+
+/**
+ * Exportér osobních údajů.
+ *
+ * @param string $email E-mail.
+ * @param int    $page  Stránka (vše najednou).
+ * @return array
+ */
+function ekc_reservation_privacy_export( $email, $page = 1 ): array {
+	$items = array();
+	foreach ( ekc_reservation_rows_by_email( (string) $email ) as $r ) {
+		$event = ekc_reservation_event( (int) $r['event_id'] );
+		$data  = array(
+			array( 'name' => 'Termín', 'value' => $event ? $event['label'] . ( $event['start'] ? ', ' . $event['start'] : '' ) : '#' . (int) $r['event_id'] ),
+			array( 'name' => 'Jméno', 'value' => (string) $r['name'] ),
+			array( 'name' => 'E-mail', 'value' => (string) $r['email'] ),
+			array( 'name' => 'Telefon', 'value' => (string) $r['phone'] ),
+			array( 'name' => 'Poznámka', 'value' => (string) $r['message'] ),
+			array( 'name' => 'Stav', 'value' => 'cancelled' === $r['status'] ? 'zrušená' : 'potvrzená' ),
+			array( 'name' => 'Přihlášeno (UTC)', 'value' => (string) $r['created_at'] ),
+			array( 'name' => 'Souhlasy', 'value' => (string) $r['consent'] ),
+		);
+		$items[] = array(
+			'group_id'    => 'ekc-reservations',
+			'group_label' => 'Přihlášky na termíny',
+			'item_id'     => 'ekc-reservation-' . (int) $r['id'],
+			'data'        => array_values( array_filter( $data, static fn( $d ) => '' !== $d['value'] ) ),
+		);
+	}
+	return array(
+		'data' => $items,
+		'done' => true,
+	);
+}
+
+/**
+ * Výmaz osobních údajů: přihlášky s e-mailem se smažou (i na budoucí termíny, místo se uvolní).
+ *
+ * @param string $email E-mail.
+ * @param int    $page  Stránka (vše najednou).
+ * @return array
+ */
+function ekc_reservation_privacy_erase( $email, $page = 1 ): array {
+	$rows    = ekc_reservation_rows_by_email( (string) $email );
+	$removed = false;
+	if ( $rows ) {
+		global $wpdb;
+		$removed = false !== $wpdb->delete( ekc_reservations_table(), array( 'email' => (string) $email ), array( '%s' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
+	}
+	return array(
+		'items_removed'  => $removed,
+		'items_retained' => false,
+		'messages'       => $removed ? array( 'Smazané přihlášky na termíny: ' . count( $rows ) . '.' ) : array(),
+		'done'           => true,
+	);
+}
+
+add_filter(
+	'wp_privacy_personal_data_exporters',
+	static function ( array $exporters ): array {
+		$exporters['ekc-reservations'] = array(
+			'exporter_friendly_name' => 'Přihlášky na termíny',
+			'callback'               => 'ekc_reservation_privacy_export',
+		);
+		return $exporters;
+	}
+);
+add_filter(
+	'wp_privacy_personal_data_erasers',
+	static function ( array $erasers ): array {
+		$erasers['ekc-reservations'] = array(
+			'eraser_friendly_name' => 'Přihlášky na termíny',
+			'callback'             => 'ekc_reservation_privacy_erase',
+		);
+		return $erasers;
+	}
+);
 
 /* -------------------------------------------------------------------------
  * Údržba webu a Zdraví webu

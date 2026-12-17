@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.4.12 — 2026-12-17
+
+Bezpečnostní opravy převzaté z auditu elvisek.cz (17. 12. 2026, elvisek.cz 0.19.0).
+
+### Iva Vašková Core
+- **Omezení pokusů o přihlášení** (login-guard 1.3.0): pokus se započítá ještě před ověřením hesla a pod zámkem v databázi, takže ani souběžné pokusy neprojdou víc než nastaveným počtem. Platí i pro kódy dvoufázového ověření (two-factor)
+- **Aplikační hesla v REST** se počítají do blokace a do logu přihlášení, ze zablokované IP se neověřují
+- **Zapomenuté heslo**: z jedné IP nejvýš 5 žádostí za 15 minut, jednomu uživateli nejvýš 3 e-maily s odkazem za hodinu
+- **Skrytá uživatelská jména** (hardening 1.2.0): REST vrací pro neexistující jméno, e-mail i chybné heslo stejnou chybu, zapomenuté heslo pro neexistující účet odpoví jako po odeslání e-mailu, komentáře nemají třídu `comment-author-<login>`
+- **Moduly srovnané s kanonem skillu** (bajtově shodné): two-factor 1.2.1, common 1.0.4 (filtr `ekc_settings_defaults`, `ekc_current_url()`), reservations 1.1.0 (razítko formuláře nejvýš 7 dní, limit 3 přihlášky za hodinu na e-mail, jméno bez odkazů, export a výmaz osobních údajů podle e-mailu v Nástrojích, telefon v CSV bez apostrofu), contact-form 1.0.2, testimonials 1.0.1, settings 1.1.1 (sekce Rezervace), uninstall ruší naplánované úlohy ekc_*
+
 ## v0.4.11 — 2026-11-30
 
 ### Šablona „Mluvící bubliny“

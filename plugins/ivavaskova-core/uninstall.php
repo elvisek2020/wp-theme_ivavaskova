@@ -38,6 +38,15 @@ if ( is_multisite() ) {
 	);
 }
 
+// Naplánované úlohy ekc_* (modul smazaný při aktivním pluginu svou úlohu při deaktivaci nezruší).
+foreach ( (array) _get_cron_array() as $ekc_hooks ) {
+	foreach ( array_keys( (array) $ekc_hooks ) as $ekc_hook ) {
+		if ( str_starts_with( (string) $ekc_hook, 'ekc_' ) ) {
+			wp_unschedule_hook( (string) $ekc_hook );
+		}
+	}
+}
+
 // Příspěvky vlastních typů obsahu (typy už nejsou registrované, wp_delete_post je smaže i tak, včetně meta a revizí).
 foreach ( (array) $wpdb->get_col( "SELECT ID FROM {$wpdb->posts} WHERE post_type IN ('ekc_event','ekc_testimonial','ekc_message')" ) as $ekc_id ) {
 	wp_delete_post( (int) $ekc_id, true );
