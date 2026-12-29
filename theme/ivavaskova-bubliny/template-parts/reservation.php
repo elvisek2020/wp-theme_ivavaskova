@@ -2,7 +2,7 @@
 /**
  * Panel Kontakt a rezervace jako krátký rozhovor: „Kterou lekci si vybíráš?“ → „Skupinově, nebo
  * individuálně?“ → skupinově termín a přihláška (modul reservations pluginu), individuálně nebo
- * bez vypsaných termínů poptávka (modul contact-form). Nad rozhovorem bublina s kontaktem.
+ * bez vypsaných termínů poptávka (modul contact-form). Pod rozhovorem bublina s kontaktem.
  * Na formu se rozhovor ptá u nabídek s otevřeným termínem nebo se štítkem „skupinově“; skupinově
  * bez vypsaného termínu vede na poptávku. Nabídka s Poznámkou k rezervaci (Nastavení stránky)
  * odpoví poznámkou a vede rovnou na poptávku (předběžný zájem).
@@ -68,7 +68,6 @@ $ivb_chat    = '' !== trim( $ivb_res . $ivb_ask_form );
 			<?php if ( '' !== $ivb_heading ) : ?>
 				<h2><?php echo esc_html( $ivb_heading ); ?></h2>
 			<?php endif; ?>
-			<?php echo $ivb_ask; // phpcs:ignore WordPress.Security.EscapeOutput -- escapováno v ask.php ?>
 			<?php if ( '' !== $ivb_lead ) : ?>
 				<p class="lead"><?php echo esc_html( $ivb_lead ); ?></p>
 			<?php endif; ?>
@@ -125,6 +124,7 @@ $ivb_chat    = '' !== trim( $ivb_res . $ivb_ask_form );
 					</div>
 				<?php endif; ?>
 			</div>
+			<?php echo $ivb_ask; // phpcs:ignore WordPress.Security.EscapeOutput -- escapováno v ask.php ?>
 		</div>
 	</div>
 </section>

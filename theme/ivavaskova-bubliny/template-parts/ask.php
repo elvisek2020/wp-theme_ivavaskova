@@ -1,7 +1,7 @@
 <?php
 /**
  * Bublina „Raději se nejdřív zeptat?“ s e-mailem a telefonem (Přizpůsobit → Patička) a avatarem,
- * v panelu rezervace nad rozhovorem.
+ * v panelu rezervace pod rozhovorem.
  * Bez kontaktů se nevypíše nic.
  */
 

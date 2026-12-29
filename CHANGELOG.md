@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.4.13 — 2026-12-29
+
+### Šablona „Mluvící bubliny“
+- Rezervace: nejdřív výběr lekce („Kterou lekci si vybíráš?“), bublina „Raději se nejdřív zeptat?“ až pod ním.
+
 ## v0.4.12 — 2026-12-17
 
 Bezpečnostní opravy převzaté z auditu elvisek.cz (17. 12. 2026, elvisek.cz 0.19.0).
