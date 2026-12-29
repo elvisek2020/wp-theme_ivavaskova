@@ -5,7 +5,7 @@
  * bez vypsaných termínů poptávka (modul contact-form). Pod rozhovorem bublina s kontaktem.
  * Na formu se rozhovor ptá u nabídek s otevřeným termínem nebo se štítkem „skupinově“; skupinově
  * bez vypsaného termínu vede na poptávku. Nabídka s Poznámkou k rezervaci (Nastavení stránky)
- * odpoví poznámkou a vede rovnou na poptávku (předběžný zájem).
+ * odpoví poznámkou a vede rovnou na poptávku (předběžný zájem), dokud nemá volný termín.
  * Bez JS se ukážou oba formuláře pod sebou; rozhovor (data-ivb-chat) řídí assets/js/theme.js.
  * Na titulce i na stránce se šablonou „Kontakt a rezervace“.
  *

@@ -1,7 +1,7 @@
 <?php
 /**
  * Bublina „Raději se nejdřív zeptat?“ s e-mailem a telefonem (Přizpůsobit → Patička) a avatarem,
- * v panelu rezervace pod rozhovorem.
+ * v panelu rezervace pod rozhovorem, oddělená linkou. Písmo i avatar stejné jako zprávy rozhovoru.
  * Bez kontaktů se nevypíše nic.
  */
 
@@ -14,10 +14,7 @@ if ( '' === $ivb_email && '' === $ivb_phone ) {
 }
 ?>
 <aside class="ask-row">
-	<div class="ask-ava">
-		<?php echo ivb_avatar(); // phpcs:ignore WordPress.Security.EscapeOutput -- HTML z WordPressu ?>
-		<span class="hand"><?php bloginfo( 'name' ); ?></span>
-	</div>
+	<?php echo ivb_avatar(); // phpcs:ignore WordPress.Security.EscapeOutput -- HTML z WordPressu ?>
 	<div class="bub ask tail t-left">
 		<div class="ask__text">
 			<h3>Raději se nejdřív zeptat?</h3>

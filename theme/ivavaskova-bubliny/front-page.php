@@ -1,12 +1,14 @@
 <?php
 /**
- * Titulka: úvod s rotujícími fotkami, nabídky, obsah stránky Domů, O mně, vstup do nočního světa
+ * Titulka: baner nejbližší akce, úvod s rotujícími fotkami, nabídky, obsah stránky Domů, O mně, vstup do nočního světa
  * knih, rezervace, recenze a nakonec poslední články. Sekce bez obsahu se nevypíšou.
  */
 
 defined( 'ABSPATH' ) || exit;
 
 get_header();
+
+get_template_part( 'template-parts/next-event' );
 
 get_template_part( 'template-parts/hero' );
 

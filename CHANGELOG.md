@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.4.14 — 2026-12-29
+
+### Šablona „Mluvící bubliny“
+- Titulka: hned pod menu baner s nejbližší akcí (název, datum, čas, místo) a tlačítkem „Rezervovat místo“ s předvybraným termínem. Bere se sám z termínů rezervací; bez volného termínu se nezobrazí.
+- Rezervace: „Raději se nejdřív zeptat?“ má stejné písmo, barvu a avatar jako zprávy rozhovoru a od objednávky ho odděluje linka.
+- Rezervace: má-li nabídka s „Poznámkou k rezervaci“ vypsaný volný termín, jde se na něj přihlásit (dřív poznámka vždy vedla jen na poptávku).
+
 ## v0.4.13 — 2026-12-29
 
 ### Šablona „Mluvící bubliny“

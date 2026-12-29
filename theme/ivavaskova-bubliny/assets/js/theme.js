@@ -252,7 +252,8 @@
 			var picked = svcBox.querySelector('input:checked');
 			var groupy = !!(picked && picked.hasAttribute('data-ivb-group'));
 			// Poznámka k rezervaci (např. „od jara 2027“): bez otázky na formu rovnou předběžný zájem.
-			var note = picked && partSingle ? (picked.getAttribute('data-ivb-note') || '') : '';
+			// Vypsaný volný termín má před poznámkou přednost (vede na něj i baner nejbližší akce).
+			var note = picked && partSingle && !open ? (picked.getAttribute('data-ivb-note') || '') : '';
 			// Text k individuální poptávce (místo, cena) z Nastavení stránky nabídky.
 			var single = picked ? (picked.getAttribute('data-ivb-single') || '') : '';
 			// Plné termíny vybrané nabídky: možnost zapsat se jako náhradník (poptávkou).

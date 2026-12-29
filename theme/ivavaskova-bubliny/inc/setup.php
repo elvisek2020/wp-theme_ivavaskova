@@ -277,7 +277,7 @@ ekt_post_setting_register(
 	array(
 		'type'       => 'textarea',
 		'label'      => 'Poznámka k rezervaci',
-		'help'       => 'U nabídky: věta, kterou rozhovor v rezervaci po výběru této nabídky odpoví, např. „Lekce nabízím od jara 2027 – napiš mi, ozvu se, až budou aktuální.“ Vyplněná = místo přihlášky na termín je formulář pro předběžný zájem.',
+		'help'       => 'U nabídky: věta, kterou rozhovor v rezervaci po výběru této nabídky odpoví, např. „Lekce nabízím od jara 2027 – napiš mi, ozvu se, až budou aktuální.“ Vyplněná = místo přihlášky na termín je formulář pro předběžný zájem, dokud nabídka nemá vypsaný volný termín.',
 		'post_types' => array( 'page' ),
 		'priority'   => 30,
 	)
