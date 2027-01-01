@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.4.15 — 2027-01-01
+
+### Iva Vašková Core
+- Rezervace: z jednoho e-mailu jde na stejný termín přihlásit víc lidí. Dřív se druhá přihláška se stejným e-mailem zahodila, i když formulář napsal, že je přijatá. Za dvojí odeslání se teď bere jen stejný e-mail i jméno.
+- Rezervace: u termínu v administraci je „Přidat účastníka“ pro lidi, kteří se přihlásili jinak. E-mail je nepovinný, neplatí hodinový limit ani uzávěrka, jen kapacita. Potvrzení e-mailem jde vypnout.
+- Rezervace: tabulka přihlášených jde na mobilu posouvat do strany.
+
 ## v0.4.14 — 2026-12-29
 
 ### Šablona „Mluvící bubliny“

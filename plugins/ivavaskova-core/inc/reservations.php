@@ -1,7 +1,7 @@
 <?php
 /**
  * EKC module: reservations
- * Version: 1.1.0
+ * Version: 1.2.0
  * Requires: common
  * Replaces: amelia, bookly-responsive-appointment-booking-tool, events-manager, simply-schedule-appointments
  * Summary: Přihlášky na skupinové termíny s kapacitou: formulář bez cizích služeb, potvrzení e-mailem, zrušení odkazem, přehled přihlášených s CSV a mazání údajů po termínu.
@@ -30,20 +30,22 @@ defined( 'ABSPATH' ) || exit;
  *   skryté pole, nejméně 3 s na vyplnění, razítko nejvýš 7 dní staré, nejvýš 5 přihlášek za hodinu
  *   z jedné IP (IPv6 po /64) a 3 na jeden e-mail, jméno bez odkazů a zavináče (potvrzení odchází
  *   na zadanou adresu, formulář nesmí sloužit k rozesílání cizího textu).
- *   Známé omezení: z počtu volných míst u otevřeného termínu jde zkusmo zjistit, zda je daný
- *   e-mail přihlášený (duplicita počet nezmění). U citlivých lekcí skryj přesný počet v šabloně.
+ *   Známé omezení: z počtu volných míst u otevřeného termínu jde zkusmo zjistit, zda je dané
+ *   jméno s e-mailem přihlášené (duplicita počet nezmění). U citlivých lekcí skryj přesný počet v šabloně.
  * - Kapacita: MySQL GET_LOCK na termín, uvnitř zámku nové ověření stavu (uzavřeno, uzávěrka
- *   reservation_cutoff hodin před začátkem), spočítání potvrzených a vložení. Stejný e-mail na
- *   stejný termín podruhé = odpověď jako úspěch, nic nového se neuloží ani neodešle. U plného
+ *   reservation_cutoff hodin před začátkem), spočítání potvrzených a vložení. Stejný e-mail
+ *   i jméno na stejný termín podruhé = odpověď jako úspěch, nic nového se neuloží ani neodešle. U plného
  *   nebo uzavřeného termínu jen do 10 minut od první přihlášky (dvojí odeslání), aby odpověď
- *   neprozradila, kdo je na termín přihlášený.
+ *   neprozradila, kdo je na termín přihlášený. Jiné jméno se stejným e-mailem je další účastník
+ *   (jeden člověk přihlašuje víc lidí).
  * - E-maily (wp_mail, prostý text): potvrzení klientovi (předmět a tělo z nastavení, zástupné
  *   {jmeno} {lekce} {datum} {cas} {misto} {cena} {poznamka} {zruseni} {web}; řádek, ve kterém
  *   jsou všechny zástupné prázdné, se vynechá), upozornění správci (reservation_to, prázdné =
  *   e-mail správce webu), upozornění na zrušení klientem.
  * - Zrušení odkazem z e-mailu (?ekc_res_cancel=ID&ekc_res_token=…): GET ukáže potvrzení, zruší až
  *   POST (náhled odkazu v poště nic nezruší), správci odejde e-mail. Jen do začátku termínu.
- * - Administrace: na termínu seznam přihlášených (zrušit, CSV, napsat všem), v přehledu sloupce
+ * - Administrace: na termínu seznam přihlášených (zrušit, CSV, napsat všem) a ruční zápis
+ *   účastníka (e-mail nepovinný, bez limitu a uzávěrky, jen do kapacity), v přehledu sloupce
  *   Nabídka, Začátek, Obsazenost, Stav a pohledy Nadcházející / Proběhlé; řádky ve Zdraví webu;
  *   sekce v Údržbě webu.
  * - Osobní údaje: přihlášky se mažou reservation_retention dní po termínu (denní cron
@@ -846,6 +848,7 @@ function ekc_reservation_box_people( WP_Post $post ): void {
 		echo '<p>' . esc_html( sprintf( 'Přihlášeno %1$d z %2$d. Jména a kontakty vidí jen správce webu.', $event['booked'], $event['capacity'] ) ) . '</p>';
 		return;
 	}
+	ekc_reservation_box_add( $event );
 	$rows = ekc_reservation_rows( $post->ID );
 	if ( ! $rows ) {
 		echo '<p>Zatím se nikdo nepřihlásil.</p>';
@@ -864,13 +867,13 @@ function ekc_reservation_box_people( WP_Post $post ): void {
 	}
 	echo '</p>';
 
-	echo '<table class="widefat striped"><thead><tr><th>Jméno</th><th>Kontakt</th><th>Poznámka</th><th>Souhlasy</th><th>Přihlášeno</th><th></th></tr></thead><tbody>';
+	echo '<div style="overflow-x:auto"><table class="widefat striped"><thead><tr><th>Jméno</th><th>Kontakt</th><th>Poznámka</th><th>Souhlasy</th><th>Přihlášeno</th><th></th></tr></thead><tbody>';
 	foreach ( $rows as $r ) {
 		$cancelled = 'cancelled' === $r['status'];
 		$consent   = json_decode( (string) $r['consent'], true );
 		$consent   = is_array( $consent ) ? $consent : array();
 		$labels    = array();
-		foreach ( array( 'privacy' => 'OÚ', 'informed' => 'informovaný' ) as $key => $label ) {
+		foreach ( array( 'privacy' => 'OÚ', 'informed' => 'informovaný', 'manual' => 'ručně' ) as $key => $label ) {
 			if ( isset( $consent[ $key ]['text'] ) ) {
 				$labels[] = '<span title="' . esc_attr( (string) $consent[ $key ]['text'] ) . '">' . esc_html( $label ) . '</span>';
 			}
@@ -878,8 +881,8 @@ function ekc_reservation_box_people( WP_Post $post ): void {
 		$phone = (string) $r['phone'];
 		echo '<tr' . ( $cancelled ? ' style="opacity:.55"' : '' ) . '>';
 		echo '<td>' . ( $cancelled ? '<s>' : '<strong>' ) . esc_html( (string) $r['name'] ) . ( $cancelled ? '</s>' : '</strong>' ) . '</td>';
-		echo '<td><a href="mailto:' . esc_attr( (string) $r['email'] ) . '">' . esc_html( (string) $r['email'] ) . '</a>'
-			. ( '' !== $phone ? '<br><a href="tel:' . esc_attr( (string) preg_replace( '/[^0-9+]/', '', $phone ) ) . '">' . esc_html( $phone ) . '</a>' : '' ) . '</td>';
+		echo '<td>' . ( '' !== (string) $r['email'] ? '<a href="mailto:' . esc_attr( (string) $r['email'] ) . '">' . esc_html( (string) $r['email'] ) . '</a>' : '' )
+			. ( '' !== $phone ? ( '' !== (string) $r['email'] ? '<br>' : '' ) . '<a href="tel:' . esc_attr( (string) preg_replace( '/[^0-9+]/', '', $phone ) ) . '">' . esc_html( $phone ) . '</a>' : '' ) . '</td>';
 		echo '<td>' . nl2br( esc_html( (string) $r['message'] ) ) . '</td>';
 		echo '<td>' . implode( ', ', $labels ) . '</td>'; // phpcs:ignore WordPress.Security.EscapeOutput -- escapováno výše
 		echo '<td>' . esc_html( ekc_datetime( (int) strtotime( $r['created_at'] . ' UTC' ) ) ) . '</td>';
@@ -895,7 +898,7 @@ function ekc_reservation_box_people( WP_Post $post ): void {
 		}
 		echo '</td></tr>';
 	}
-	echo '</tbody></table>';
+	echo '</tbody></table></div>';
 
 	// Formulář zrušení leží mimo formulář příspěvku (vnořené formuláře nejdou), tlačítka na něj míří atributem form.
 	$event_id = (int) $post->ID;
@@ -908,6 +911,86 @@ function ekc_reservation_box_people( WP_Post $post ): void {
 			echo '</form>';
 		}
 	);
+}
+
+/**
+ * Ruční zápis účastníka (přihlásil se jinak než formulářem). Formulář leží mimo formulář příspěvku,
+ * pole na něj míří atributem form.
+ *
+ * @param array $event Termín.
+ */
+function ekc_reservation_box_add( array $event ): void {
+	if ( ! $event['timestamp'] ) {
+		return;
+	}
+	if ( $event['booked'] >= $event['capacity'] ) {
+		echo '<p class="description">Termín je plný. Dalšího účastníka půjde zapsat po zvýšení kapacity.</p>';
+		return;
+	}
+	$event_id = (int) $event['id'];
+	$form     = ' form="ekc-res-add-form"';
+	echo '<details style="margin:12px 0"><summary class="button">Přidat účastníka</summary><div style="padding:12px 0">';
+	echo '<p><label>Jméno a příjmení<br><input type="text" class="regular-text" name="res_name" required minlength="2" maxlength="120" autocomplete="off"' . $form . '></label></p>'; // phpcs:ignore WordPress.Security.EscapeOutput
+	echo '<p><label>E-mail (nepovinný)<br><input type="email" class="regular-text" name="res_email" maxlength="120" autocomplete="off"' . $form . '></label></p>'; // phpcs:ignore WordPress.Security.EscapeOutput
+	echo '<p><label>Telefon (nepovinný)<br><input type="tel" class="regular-text" name="res_phone" maxlength="30" autocomplete="off"' . $form . '></label></p>'; // phpcs:ignore WordPress.Security.EscapeOutput
+	echo '<p><label>Poznámka (nepovinná)<br><input type="text" class="regular-text" name="res_message" maxlength="500" autocomplete="off"' . $form . '></label></p>'; // phpcs:ignore WordPress.Security.EscapeOutput
+	echo '<p><label><input type="checkbox" name="res_mail" value="1" checked' . $form . '> Poslat potvrzení e-mailem (když je e-mail vyplněný)</label></p>'; // phpcs:ignore WordPress.Security.EscapeOutput
+	echo '<p class="description">Souhlasy z webového formuláře takový účastník nepotvrdil, vyřiď je s ním jinak.</p>';
+	echo '<p><button type="submit" class="button button-primary"' . $form . '>Zapsat účastníka</button></p></div></details>'; // phpcs:ignore WordPress.Security.EscapeOutput
+	add_action(
+		'admin_footer',
+		static function () use ( $event_id ) {
+			echo '<form id="ekc-res-add-form" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" hidden>';
+			echo '<input type="hidden" name="action" value="ekc_reservation_add"><input type="hidden" name="event" value="' . (int) $event_id . '">';
+			wp_nonce_field( 'ekc_res_add_' . $event_id, '_ekc_nonce', false );
+			echo '</form>';
+		}
+	);
+}
+
+add_action( 'admin_post_ekc_reservation_add', 'ekc_reservation_admin_add' );
+
+/**
+ * Uložení ručně zapsaného účastníka (POST, nonce na termín).
+ */
+function ekc_reservation_admin_add(): void {
+	$event_id = isset( $_POST['event'] ) ? absint( $_POST['event'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- ověřuje se hned níže
+	check_admin_referer( 'ekc_res_add_' . $event_id, '_ekc_nonce' );
+	if ( ! current_user_can( ekc_reservation_cap() ) ) {
+		wp_die( 'Na tuto akci nemáte oprávnění.', 403 );
+	}
+	$get  = static fn( string $k ): string => isset( $_POST[ 'res_' . $k ] ) && is_scalar( $_POST[ 'res_' . $k ] ) ? trim( sanitize_text_field( wp_unslash( (string) $_POST[ 'res_' . $k ] ) ) ) : '';
+	$back = static function ( string $msg ) use ( $event_id ): void {
+		wp_safe_redirect( add_query_arg( 'ekc_res_msg', $msg, admin_url( 'post.php?post=' . $event_id . '&action=edit' ) ) . '#ekc_event_people' );
+		exit;
+	};
+	$data  = array(
+		'name'    => mb_substr( $get( 'name' ), 0, 190 ),
+		'email'   => $get( 'email' ),
+		'phone'   => mb_substr( $get( 'phone' ), 0, 40 ),
+		'message' => mb_substr( $get( 'message' ), 0, 2000 ),
+		'consent' => (string) wp_json_encode( array( 'manual' => array( 'text' => 'Zapsáno ručně v administraci, bez souhlasů z formuláře.' ) ), JSON_UNESCAPED_UNICODE ),
+	);
+	$event = ekc_reservation_event( $event_id );
+	if ( ! $event || ! $event['timestamp'] || mb_strlen( $data['name'] ) < 2 || ( '' !== $data['email'] && ! is_email( $data['email'] ) ) ) {
+		$back( 'add_invalid' );
+	}
+	$data['email'] = sanitize_email( $data['email'] );
+	$result        = ekc_reservation_insert( $event_id, $data, true );
+	if ( ! is_int( $result ) ) {
+		$back( in_array( $result, array( 'full', 'duplicate' ), true ) ? 'add_' . $result : 'add_failed' );
+	}
+	$row   = ekc_reservation_get( $result );
+	$event = ekc_reservation_event( $event_id ); // obsazenost po vložení
+	if ( ! $row || ! $event ) {
+		$back( 'add_failed' );
+	}
+	$msg = 'added';
+	if ( '' !== $data['email'] && '' !== $get( 'mail' ) ) {
+		$msg = ekc_reservation_mail_client( $row, $event ) ? 'added_mail' : 'added_nomail';
+	}
+	do_action( 'ekc_reservation_created', $result, array_merge( $row, array( 'event' => $event ) ) );
+	$back( $msg );
 }
 
 add_action( 'admin_post_ekc_reservation_cancel', 'ekc_reservation_admin_cancel' );
@@ -938,8 +1021,15 @@ add_action(
 			return;
 		}
 		$notices = array(
-			'cancelled' => array( 'success', 'Přihláška je zrušená (klientovi se e-mail neposílá).' ),
-			'failed'    => array( 'error', 'Přihlášku se nepodařilo zrušit: už je zrušená nebo neexistuje.' ),
+			'cancelled'     => array( 'success', 'Přihláška je zrušená (klientovi se e-mail neposílá).' ),
+			'failed'        => array( 'error', 'Přihlášku se nepodařilo zrušit: už je zrušená nebo neexistuje.' ),
+			'added'         => array( 'success', 'Účastník je zapsaný.' ),
+			'added_mail'    => array( 'success', 'Účastník je zapsaný a potvrzení odešlo e-mailem.' ),
+			'added_nomail'  => array( 'warning', 'Účastník je zapsaný, ale potvrzení se nepodařilo odeslat.' ),
+			'add_full'      => array( 'error', 'Účastník není zapsaný: termín je plný.' ),
+			'add_duplicate' => array( 'error', 'Účastník není zapsaný: stejné jméno a e-mail už na termínu je.' ),
+			'add_invalid'   => array( 'error', 'Účastník není zapsaný: zkontroluj jméno a e-mail.' ),
+			'add_failed'    => array( 'error', 'Účastníka se nepodařilo zapsat, zkus to znovu.' ),
 		);
 		if ( isset( $notices[ $msg ] ) ) {
 			printf( '<div class="notice notice-%1$s is-dismissible"><p>%2$s</p></div>', esc_attr( $notices[ $msg ][0] ), esc_html( $notices[ $msg ][1] ) );
@@ -1469,7 +1559,7 @@ function ekc_reservation_handle(): void {
 	$event  = $values['event'] ? ekc_reservation_event( $values['event'] ) : null;
 	if ( ! $event || in_array( $event['state'], array( 'draft', 'past' ), true ) ) {
 		$errors['event'] = $t['err_event'];
-	} elseif ( 'open' !== $event['state'] && ! ( is_email( $values['email'] ) && ekc_reservation_has_email( (int) $event['id'], sanitize_email( $values['email'] ), 10 * MINUTE_IN_SECONDS ) ) ) {
+	} elseif ( 'open' !== $event['state'] && ! ( is_email( $values['email'] ) && ekc_reservation_has_person( (int) $event['id'], sanitize_email( $values['email'] ), $values['name'], 10 * MINUTE_IN_SECONDS ) ) ) {
 		// Dvojí odeslání na poslední volné místo: kdo se na termín přihlásil před chvílí (10 min), dojde
 		// až k ekc_reservation_insert() a dostane odpověď jako při úspěchu. Starší přihlášky se
 		// nezohledňují, aby z odpovědi u plného termínu nešlo zjistit, kdo je na lekci přihlášený.
@@ -1569,25 +1659,27 @@ function ekc_reservation_lock( int $event_id ): string {
 }
 
 /**
- * Má e-mail na termín potvrzenou přihlášku?
+ * Má účastník (e-mail a jméno) na termín potvrzenou přihlášku? Velikost písmen a diakritika ve
+ * jméně nerozhodují (porovnává databáze).
  *
  * @param int    $event_id ID termínu.
- * @param string $email    E-mail (po sanitize_email).
+ * @param string $email    E-mail (po sanitize_email); '' = ručně zapsaný bez e-mailu.
+ * @param string $name     Jméno.
  * @param int    $within   Jen přihláška vytvořená za posledních N sekund (0 = kdykoli).
  * @return bool
  */
-function ekc_reservation_has_email( int $event_id, string $email, int $within = 0 ): bool {
+function ekc_reservation_has_person( int $event_id, string $email, string $name, int $within = 0 ): bool {
 	global $wpdb;
-	if ( $event_id <= 0 || '' === $email || ! ekc_reservations_ready() ) {
+	if ( $event_id <= 0 || '' === $name || ! ekc_reservations_ready() ) {
 		return false;
 	}
 	$table = ekc_reservations_table();
 	if ( $within > 0 ) {
 		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- název tabulky z prefixu
-		return (bool) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$table} WHERE event_id = %d AND email = %s AND status = 'confirmed' AND created_at >= %s LIMIT 1", $event_id, $email, gmdate( 'Y-m-d H:i:s', time() - $within ) ) );
+		return (bool) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$table} WHERE event_id = %d AND email = %s AND name = %s AND status = 'confirmed' AND created_at >= %s LIMIT 1", $event_id, $email, $name, gmdate( 'Y-m-d H:i:s', time() - $within ) ) );
 	}
 	// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- název tabulky z prefixu
-	return (bool) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$table} WHERE event_id = %d AND email = %s AND status = 'confirmed' LIMIT 1", $event_id, $email ) );
+	return (bool) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$table} WHERE event_id = %d AND email = %s AND name = %s AND status = 'confirmed' LIMIT 1", $event_id, $email, $name ) );
 }
 
 /**
@@ -1595,9 +1687,10 @@ function ekc_reservation_has_email( int $event_id, string $email, int $within = 
  *
  * @param int   $event_id ID termínu.
  * @param array $data     name, email, phone, message, consent (JSON).
+ * @param bool  $manual   Ruční zápis správcem: nerozhoduje uzávěrka ani uzavření, jen kapacita.
  * @return int|string ID přihlášky, nebo kód: full, closed, duplicate, busy, db.
  */
-function ekc_reservation_insert( int $event_id, array $data ): int|string {
+function ekc_reservation_insert( int $event_id, array $data, bool $manual = false ): int|string {
 	global $wpdb;
 	if ( ! ekc_reservations_ready() && ! ekc_reservations_install() ) {
 		return 'db';
@@ -1613,10 +1706,14 @@ function ekc_reservation_insert( int $event_id, array $data ): int|string {
 			return 'closed';
 		}
 		// Duplicita před stavem: když první odeslání obsadilo poslední místo, druhé není „plno“.
-		if ( ekc_reservation_has_email( $event_id, (string) $data['email'] ) ) {
+		if ( ekc_reservation_has_person( $event_id, (string) $data['email'], (string) $data['name'] ) ) {
 			return 'duplicate';
 		}
-		if ( 'open' !== $event['state'] ) {
+		if ( $manual ) {
+			if ( $event['booked'] >= $event['capacity'] ) {
+				return 'full';
+			}
+		} elseif ( 'open' !== $event['state'] ) {
 			return 'full' === $event['state'] ? 'full' : 'closed';
 		}
 		$ok = $wpdb->insert(
